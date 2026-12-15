@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Escape the Dungeon — Adventure</title>
+<style>
+:root{--gold:#f6c96b;--ink:#f4f0e8;--muted:#b8b1c8;--panel:#171426;--line:#51436d;--purple:#8b6bd6}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;color:var(--ink);font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:radial-gradient(ellipse at 50% 0%,#38264e 0%,#171426 48%,#0b0a12 100%);display:flex;justify-content:center;padding:22px 14px}
+.game{width:min(760px,100%);margin:auto}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}
+.brand{font-size:12px;letter-spacing:3px;text-transform:uppercase;color:var(--gold);font-weight:800}
+.pill{border:1px solid var(--line);border-radius:999px;padding:7px 12px;color:var(--muted);font-size:12px}
+.hero{border:1px solid #5d4b78;border-radius:24px;overflow:hidden;background:linear-gradient(145deg,#302344,#171426 72%);box-shadow:0 22px 70px #0008}
+.art{height:190px;display:grid;place-items:center;position:relative;overflow:hidden;background:radial-gradient(circle at 50% 80%,#79539a55,transparent 45%),linear-gradient(180deg,#31213f,#191526)}
+.art:before,.art:after{content:"";position:absolute;bottom:-45px;width:170px;height:220px;background:#0d0b15;clip-path:polygon(0 100%,0 35%,25% 0,50% 35%,70% 8%,100% 40%,100% 100%)}
+.art:before{left:-15px;transform:scaleX(-1)}.art:after{right:-15px}
+.scene-emoji{font-size:92px;z-index:1;filter:drop-shadow(0 10px 20px #0009);animation:float 3s ease-in-out infinite}
+@keyframes float{50%{transform:translateY(-8px)}}
+.content{padding:26px clamp(18px,5vw,38px) 30px}
+h1{font-family:Georgia,serif;font-size:clamp(27px,6vw,40px);line-height:1.12;margin:0 0 12px}
+.story{font-size:16px;line-height:1.75;color:#ddd6e8;white-space:pre-line;margin:0 0 22px}
+.choices{display:grid;gap:11px}
+.choice{width:100%;text-align:left;border:1px solid #594875;background:linear-gradient(110deg,#302442,#211b31);color:var(--ink);padding:15px 17px;border-radius:14px;font-size:15px;font-weight:700;cursor:pointer;transition:.18s;display:flex;align-items:center;gap:12px}
+.choice:hover{transform:translateY(-2px);border-color:var(--gold);background:#3b2b50}
+.choice:active{transform:scale(.99)}
+.choice .ico{font-size:23px;width:30px;text-align:center}
+.choice small{display:block;color:var(--muted);font-weight:500;font-size:12px;margin-top:3px}
+.status{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px}
+.stat{background:#100e19;border:1px solid #3e3453;padding:8px 11px;border-radius:10px;font-size:12px;color:var(--muted)}
+.stat b{color:var(--gold)}
+.inventory{margin-top:18px;padding-top:15px;border-top:1px solid #40344f;color:var(--muted);font-size:12px;line-height:1.8}
+.inventory strong{color:#e8d9ff}
+.footer{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:15px;color:#8e849f;font-size:11px}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.restart{border:1px solid #63517d;background:transparent;color:#e8ddf6;border-radius:999px;padding:8px 13px;cursor:pointer;font-weight:700}
+.restart:hover{border-color:var(--gold);color:var(--gold)}
+.toast{color:var(--gold);font-size:13px;min-height:20px;margin:12px 0 0}
+@media(max-width:480px){body{padding:10px}.art{height:155px}.scene-emoji{font-size:76px}.content{padding-top:21px}.story{font-size:15px}}
+</style>
+</head>
+<body>
+<main class="game">
+  <div class="top"><div class="brand">✦ A choose-your-own adventure</div><div class="pill">THE DUNGEON CHRONICLES</div></div>
+  <section class="hero">
+    <div class="art"><div class="scene-emoji" id="art">🏰</div></div>
+    <div class="content">
+      <div class="status" id="status"></div>
+      <h1 id="title">Escape the Dungeon</h1>
+      <p class="story" id="story">A mysterious castle. A locked gate. A way out… if you can find it.</p>
+      <div class="choices" id="choices"></div>
+      <div class="toast" id="toast" aria-live="polite"></div>
+      <div class="inventory" id="inventory"></div>
+    </div>
+  </section>
+  <div class="footer"><span>Choose carefully. Your story is yours.</span><button class="restart" onclick="restart()">↻ Restart adventure</button></div>
+</main>
+<script>
+const scenes = {
+start:{art:"🏰",title:"Escape the Dungeon",story:"You wake up in a cold stone dungeon. Somewhere beyond these walls is the way out. You hear a rumble in the distance, and two doors stand before you.\n\nOne has claw marks. The other has a strange golden glow.",choices:[
+["🚪","Enter the claw-marked door","Something is moving in there.", "hall"],
+["✨","Open the glowing door","It might be treasure… or a trap.", "treasure"]
+]},
+hall:{art:"👹",title:"The Monster Hall",story:"A grumpy cave monster blocks the hallway! It hasn't noticed you yet. You spot a wooden crate nearby and a narrow passage behind it.",choices:[
+["🪵","Hide behind the crate","Wait for the monster to wander away.","sneak"],
+["⚔️","Challenge the monster","You might need a weapon first…","monsterFight"],
+["🕳️","Slip through the narrow passage","It's dark, but it could lead somewhere.","armory"]
+]},
+treasure:{art:"💎",title:"The Shimmering Chest",story:"Inside the glowing room sits a beautiful chest. The lock clicks open by itself. A tiny note reads: “The brightest prize can hide the darkest trick.”",choices:[
+["🪙","Take the shiny coin","A little treasure can't hurt…","coinTrap"],
+["🔍","Inspect the chest carefully","Look for clues before touching anything.","safeChest"],
+["↩️","Back away slowly","Maybe this room is too suspicious.","hall"]
+]},
+sneak:{art:"🗝️",title:"A Lucky Find",story:"The monster stomps past. Behind the crate you discover a small silver key and a leather pouch with 2 coins. You quietly escape into an armory.",give:["Silver key","2 gold coins"],choices:[
+["🛡️","Search the armory","You could use some protection.","armory"],
+["🚪","Head for the iron gate","Maybe the key will work.","gate"]
+]},
+monsterFight:{art:"💥",title:"That Was a Bad Idea!",story:"The monster roars. You try to scare it, but it is much bigger than you! You dive through a side door just in time, landing in an old armory. You lose 1 heart.",damage:1,choices:[
+["🛡️","Look for armor and a weapon","A better plan this time.","armory"]
+]},
+armory:{art:"🛡️",title:"The Forgotten Armory",story:"Dusty armor lines the walls. You find a sturdy shield and a short sword. On a table is a map showing three routes: a dragon's bridge, a witch's tower, and a quiet garden.",give:["Shield","Short sword","Dungeon map"],choices:[
+["🐉","Take the bridge","The dragon guards something important.","dragon"],
+["🧙","Visit the witch's tower","A key may be hidden there.","witch"],
+["🌿","Explore the quiet garden","It looks peaceful… suspiciously peaceful.","garden"]
+]},
+safeChest:{art:"🧰",title:"A Clever Choice",story:"You notice a tiny wire connected to the chest. You carefully disconnect it and find a potion and a golden key inside. Nice thinking!",give:["Health potion","Golden key"],choices:[
+["🛡️","Find the armory","Get ready for what's ahead.","armory"],
+["🚪","Try the iron gate","Maybe the golden key fits.","gate"]
+]},
+coinTrap:{art:"🫧",title:"The Bubble Trap",story:"POP! The chest releases a cloud of sticky purple bubbles. They lift you gently into a laundry chute, which drops you in the armory. You lose a little time, but you're okay.",choices:[
+["🛡️","Search the armory","Time to gear up.","armory"]
+]},
+dragon:{art:"🐉",title:"The Dragon Bridge",story:"A sleepy dragon curls around the bridge. Its scales sparkle like emeralds. You have a sword and shield, but fighting might wake it. A little stream runs below the bridge.",choices:[
+["🛡️","Use your shield to sneak past","Slow and steady.","dragonPass"],
+["⚔️","Bravely challenge the dragon","Let's hope your sword is sharp.","dragonFight"],
+["💧","Splash water near its tail","Maybe it will look the other way.","dragonTrick"]
+]},
+dragonPass:{art:"🌉",title:"Across the Bridge",story:"You hold your breath and creep past. The dragon snores so loudly that the bridge shakes, but you make it! On the other side is a garden gate.",choices:[
+["🗝️","Use a key if you have one","Try the gate lock.","gate"],
+["🌿","Explore the garden first","There may be another way through.","garden"]
+]},
+dragonFight:{art:"🔥",title:"A Fiery Surprise",story:"CLANG! Your sword bounces off one giant scale. The dragon wakes up and lets out a huge sneeze of warm sparks. You tumble into a safe tunnel and find the witch's tower.",choices:[
+["🧙","Enter the tower","Maybe the witch knows a better route.","witch"]
+]},
+dragonTrick:{art:"💦",title:"The Dragon's Bath",story:"The splash wakes the dragon, but it thinks the water is a refreshing bath! It happily rolls aside and reveals a hidden passage. You discover a crystal charm.",give:["Crystal charm"],choices:[
+["🌟","Follow the hidden passage","The charm glows brighter ahead.","secret"]
+]},
+witch:{art:"🧙‍♀️",title:"The Witch's Tower",story:"A friendly-looking witch stirs a bubbling purple potion. “Answer my riddle and I'll give you the key,” she says.\n\nI have cities, but no houses. I have forests, but no trees. I have rivers, but no water. What am I?",choices:[
+["🗺️","A map","That's right!","witchWin"],
+["📚","A book","Not quite. Try again.","witch"],
+["🌙","The moon","Not quite. Try again.","witch"]
+]},
+witchWin:{art:"🔑",title:"The Witch's Gift",story:"“Clever adventurer!” The witch hands you a moon key and a tiny glowing charm. “The garden gate leads to freedom. But the secret door leads to something even better.”",give:["Moon key","Glowing charm"],choices:[
+["🌿","Go to the garden gate","Your escape may be close.","garden"],
+["✨","Look for the secret door","What could be behind it?","secret"]
+]},
+garden:{art:"🌳",title:"The Enchanted Garden",story:"You step into a moonlit garden. A stone fountain bubbles in the middle. Beyond it stands a tall gate with a keyhole shaped like a star. A tiny fox watches you.",choices:[
+["🦊","Follow the fox","It seems to want you to come along.","fox"],
+["🔑","Try the gate","A key might open it.","gate"],
+["⛲","Look inside the fountain","Something is shining underwater.","fountain"]
+]},
+fox:{art:"🦊",title:"The Fox's Secret",story:"The fox leads you to a hidden stone door covered in vines. It nudges a star-shaped button, then looks back at you as if to say, “Your turn!”",choices:[
+["⭐","Press the star","A secret passage opens.","secret"],
+["↩️","Return to the garden","You can explore a little more.","garden"]
+]},
+fountain:{art:"🪙",title:"A Fountain Surprise",story:"At the bottom of the fountain you find a star token and a note: “Kindness opens what keys cannot.” The fox trots over and wags its tail.",give:["Star token"],choices:[
+["🦊","Follow the fox","It knows a secret path.","fox"],
+["🚪","Try the garden gate","See if the token helps.","gate"]
+]},
+gate:{art:"🚪",title:"The Great Iron Gate",story:"The gate has three glowing symbols: a moon, a star, and a sun. It needs the right key or a clever trick. You can try your luck, or search for another way.",choices:[
+["🌙","Try the moon symbol","A key from the witch might fit.","moonGate"],
+["⭐","Try the star symbol","A token or secret charm may work.","starGate"],
+["☀️","Push the sun symbol","Maybe it opens another route.","sunGate"],
+["↩️","Go back","Explore before making your choice.","garden"]
+]},
+moonGate:{art:"🌙",title:"Moonlight Unlocks",story:"The moon key turns with a satisfying click. The gate swings open onto a beautiful sunrise. You escaped the dungeon!",ending:"moon",choices:[["🏆","Celebrate your escape","You made it!","win"]]},
+starGate:{art:"⭐",title:"The Secret Star Door",story:"The star token glows. A hidden staircase appears beneath the gate and leads to a secret treasure vault. You found the secret ending!",ending:"star",choices:[["🏆","Claim the treasure","The secret is yours.","win"]]},
+sunGate:{art:"☀️",title:"The Sun Button",story:"The sun symbol opens a tiny door. Inside is a friendly baby dragon wearing a crown. It offers to fly you home!",ending:"sun",choices:[["🐲","Take the dragon ride","Best escape ever.","win"]]},
+secret:{art:"🌌",title:"The Secret Chamber",story:"The glowing charm lights up a hidden hallway. At the end is an ancient guardian—not scary, just very old. “Only a true explorer finds this place,” it says, and opens a portal to the outside world.",ending:"secret",choices:[["✨","Step through the portal","A brand-new adventure awaits.","win"]]},
+win:{art:"🏆",title:"YOU ESCAPED!",story:"You did it! You made clever choices, discovered hidden paths, and escaped the dungeon. But every adventure has more than one story…\n\nPlay again and see what other endings you can find.",choices:[["🔁","Play again","Start a brand-new adventure.","restart"]]}
+};
+let state={scene:"start",items:[],hearts:3,coins:0};
+function render(){
+ const s=scenes[state.scene];
+ document.getElementById("art").textContent=s.art;
+ document.getElementById("title").textContent=s.title;
+ document.getElementById("story").textContent=s.story;
+ if(s.give){s.give.forEach(x=>{if(!state.items.includes(x)){state.items.push(x);if(x.includes("coin"))state.coins+=2;}});s.give=null;}
+ if(s.damage){state.hearts=Math.max(1,state.hearts-s.damage);s.damage=0;document.getElementById("toast").textContent="You lost a heart, but you're still in the adventure!";}
+ document.getElementById("status").innerHTML=`<div class="stat">❤️ <b>${state.hearts}</b> hearts</div><div class="stat">🪙 <b>${state.coins}</b> coins</div><div class="stat">🧭 <b>${state.items.length}</b> discoveries</div>`;
+ document.getElementById("inventory").innerHTML="<strong>BACKPACK</strong><br>"+(state.items.length?state.items.map(x=>"✦ "+x).join("　·　"):"Nothing yet — your adventure is just beginning.");
+ const box=document.getElementById("choices");box.innerHTML="";
+ s.choices.forEach(([ico,label,sub,next])=>{
+  const b=document.createElement("button");b.className="choice";
+  b.innerHTML=`<span class="ico">${ico}</span><span>${label}<small>${sub}</small></span>`;
+  b.onclick=()=>choose(next);box.appendChild(b);
+ });
+ if(!s.give && !s.damage && state.scene!=="start")document.getElementById("toast").textContent="";
+}
+function choose(next){
+ if(next==="restart"){restart();return}
+ if(next==="win"){state.scene="win";render();return}
+ if(next==="gate"){
+   const hasKey=state.items.some(x=>["Moon key","Golden key","Silver key"].includes(x));
+   const hasStar=state.items.includes("Star token")||state.items.includes("Glowing charm")||state.items.includes("Crystal charm");
+   state.scene=hasKey?"moonGate":hasStar?"starGate":"gate";render();return;
+ }
+ state.scene=next;render();
+}
+function restart(){state={scene:"start",items:[],hearts:3,coins:0};document.getElementById("toast").textContent="";render();window.scrollTo({top:0,behavior:"smooth"});}
+render();
+</script>
+</body>
+</html>
